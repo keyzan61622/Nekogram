@@ -14,14 +14,15 @@ dependencies {
     baselineProfile project(':baselineprofile')
 }
 
+def hasSentryProps = project.rootProject.file('sentry.properties').exists()
 sentry {
-    uploadNativeSymbols = true
-    includeSourceContext = true
+    uploadNativeSymbols = hasSentryProps
+    includeSourceContext = hasSentryProps
     additionalSourceDirsForSourceContext = [ '../TMessagesProj/src/main/java' ]
     autoInstallation {
         enabled = false
     }
-    ignoredBuildTypes = ["debug"]
+    ignoredBuildTypes = hasSentryProps ? ["debug"] : ["debug", "release", "play"]
 }
 
 android {

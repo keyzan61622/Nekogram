@@ -38,7 +38,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nekogram"
+rootProject.name = "Nyxgram"
 
 // androidx.media3:media3-* dependencies resolve to the modules of the local checkout; their
 // version numbers are ignored.
