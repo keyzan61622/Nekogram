@@ -374,7 +374,10 @@ public class ApplicationLoader extends Application {
 
         applicationHandler = new Handler(applicationContext.getMainLooper());
 
-        AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
+        AndroidUtilities.runOnUIThread(() -> {
+            com.keyzan.nyxgram.autosend.NyxAutoSendManager.initAllAccounts();
+            startPushService();
+        });
         countDownLatch.countDown();
 
         LauncherIconController.tryFixLauncherIconIfNeeded();
@@ -406,6 +409,7 @@ public class ApplicationLoader extends Application {
         } else {
             applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
         }
+        com.keyzan.nyxgram.autosend.NyxAutoSendService.syncServiceState(applicationContext);
     }
 
     @Override
