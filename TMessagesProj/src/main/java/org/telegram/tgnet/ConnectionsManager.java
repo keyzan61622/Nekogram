@@ -826,7 +826,7 @@ public class ConnectionsManager extends BaseController {
             }
         }
         if (appResumeCount == 0) {
-            if (com.keyzan.nyxgram.autosend.AutoSendStore.isBackgroundActiveAnyAccount()) {
+            if (app.nyxgram.autosend.AutoSendStore.isBackgroundActiveAnyAccount()) {
                 return;
             }
             if (lastPauseTime == 0) {

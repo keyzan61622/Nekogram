@@ -386,7 +386,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.com.keyzan.nyxgram.android.profile"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.nyxgram.android.profile"/>
             </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
@@ -442,8 +442,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.com.keyzan.nyxgram.android.call"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.com.keyzan.nyxgram.android.call.video"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.nyxgram.android.call"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.nyxgram.android.call.video"/>
             </intent-filter>
         </activity-alias>
         <activity
@@ -655,7 +655,7 @@
             android:foregroundServiceType="dataSync"
         />
         <service
-            android:name="com.keyzan.nyxgram.autosend.NyxAutoSendService"
+            android:name="app.nyxgram.autosend.NyxAutoSendService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync"
