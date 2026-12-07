@@ -69,7 +69,7 @@ jobs:
             echo "keyAlias=$KEY_ALIAS" >> local.properties
             echo "keyPassword=$KEY_PASSWORD" >> local.properties
           else
-            keytool -genkeypair -v -keystore keystore.jks -alias nyxgram -keyalg RSA -keysize 2048 -validity 10000 -storepass nyxgrampass -keypass nyxgrampass -dname "CN=Nyxgram, OU=Dev, O=Keyzan, L=ID, ST=ID, C=ID"
+            keytool -genkeypair -v -keystore keystore.jks -alias nyxgram -keyalg RSA -keysize 2048 -validity 10000 -storepass nyxgrampass -keypass nyxgrampass -dname "CN=Nyxgram, OU=Dev, O=Nyxgram, L=ID, ST=ID, C=ID"
             echo "storeFile=${{ github.workspace }}/keystore.jks" >> local.properties
             echo "storePassword=nyxgrampass" >> local.properties
             echo "keyAlias=nyxgram" >> local.properties
@@ -106,7 +106,7 @@ jobs:
                 {
                   "client_info": {
                     "mobilesdk_app_id": "1:123456789012:android:0000000000000001",
-                    "android_client_info": {"package_name": "com.keyzan.nyxgram"}
+                    "android_client_info": {"package_name": "app.nyxgram.android"}
                   },
                   "oauth_client": [],
                   "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
@@ -115,7 +115,7 @@ jobs:
                 {
                   "client_info": {
                     "mobilesdk_app_id": "1:123456789012:android:0000000000000002",
-                    "android_client_info": {"package_name": "com.keyzan.nyxgram.beta"}
+                    "android_client_info": {"package_name": "app.nyxgram.android.beta"}
                   },
                   "oauth_client": [],
                   "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
@@ -127,7 +127,7 @@ jobs:
           fi
 
       - name: Run AutoSend Unit Tests
-        run: ./gradlew :TMessagesProj:testDebugUnitTest --tests "com.keyzan.nyxgram.autosend.AutoSendEngineTest"
+        run: ./gradlew :TMessagesProj:testDebugUnitTest --tests "app.nyxgram.autosend.AutoSendEngineTest"
 
       - name: Build Nyxgram Release APKs
         run: ./gradlew :TMessagesProj_App:assembleRelease

@@ -1,0 +1,274 @@
+package app.nyxgram.ui;
+
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.View;
+import android.widget.LinearLayout;
+
+import app.nyxgram.autosend.AutoSendModels;
+import app.nyxgram.autosend.AutoSendStore;
+import app.nyxgram.autosend.NyxAutoSendService;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.EditTextBoldCursor;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
+
+/**
+ * Main Nyxgram Auto-Send settings screen.
+ */
+public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
+
+    private final int enabledRow = rowId++;
+    private final int dryRunRow = rowId++;
+    private final int bgKeepAliveRow = rowId++;
+    private final int batteryOptRow = rowId++;
+
+    private final int whitelistRow = rowId++;
+    private final int rulesRow = rowId++;
+
+    private final int strictWtbRow = rowId++;
+    private final int paidPromoteRow = rowId++;
+    private final int channelPostsOnlyRow = rowId++;
+    private final int basewibGuardRow = rowId++;
+    private final int subtleVariationRow = rowId++;
+    private final int delayRow = rowId++;
+    private final int rateLimitRow = rowId++;
+    private final int cooldownRow = rowId++;
+
+    private final int logsRow = rowId++;
+    private final int exportRow = rowId++;
+    private final int importRow = rowId++;
+
+    @Override
+    protected String getActionBarTitle() {
+        return "Nyxgram Auto-Send";
+    }
+
+    @Override
+    protected String getKey() {
+        return "nyx_autosend";
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        AutoSendStore store = AutoSendStore.getInstance(currentAccount);
+        AutoSendModels.AutoSendConfig cfg = store.getConfigSnapshot();
+        int wlCount = store.getWhitelistedChatIdsSnapshot().size();
+        List<AutoSendModels.AutoSendRule> rules = store.getRulesSnapshot();
+        int activeRules = 0;
+        for (AutoSendModels.AutoSendRule r : rules) {
+            if (r.enabled) activeRules++;
+        }
+
+        items.add(UItem.asHeader("Status & Background"));
+        items.add(UItem.asCheck(enabledRow, "Aktifkan Nyxgram Auto-Send", "Pantau pesan masuk & balas otomatis sesuai keyword").setChecked(cfg.enabled));
+        items.add(UItem.asCheck(dryRunRow, "Mode Notifikasi / Dry-Run", "Hanya tampilkan notifikasi & log tanpa kirim otomatis").setChecked(cfg.dryRunConfirmMode));
+        items.add(UItem.asCheck(bgKeepAliveRow, "Jalan Terus di Background", "Pertahankan koneksi MTProto lewat Foreground Service").setChecked(cfg.backgroundKeepAlive));
+        items.add(UItem.asButton(batteryOptRow, "Izin Baterai Background", isIgnoringBatteryOptimizations() ? "Bebas Pembatasan" : "Optimalkan"));
+        items.add(UItem.asShadow("Agar tetap aktif saat aplikasi ditutup/layar mati, pastikan Nyxgram diizinkan berjalan tanpa batasan baterai."));
+
+        items.add(UItem.asHeader("Grup & Aturan Keyword"));
+        items.add(UItem.asButton(whitelistRow, R.drawable.msg_groups, "Grup Target (Whitelist)", wlCount + " grup"));
+        items.add(UItem.asButton(rulesRow, R.drawable.msg_list, "Aturan Keyword & Template", activeRules + " / " + rules.size() + " aktif"));
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader("Filter WTBS & Anti-Spam"));
+        items.add(UItem.asCheck(strictWtbRow, "Strict WTB Intent Filter", "Hanya balas pesan pembeli (WTB), tolak WTS/promo").setChecked(cfg.strictWtbFilter));
+        items.add(UItem.asCheck(paidPromoteRow, "Deteksi Paid Promote", "Lewati iklan/katalog panjang secara otomatis").setChecked(cfg.paidPromoteDetection));
+        items.add(UItem.asCheck(channelPostsOnlyRow, "Hanya Postingan Channel", "Khusus grup diskusi menfess, abaikan chat biasa").setChecked(cfg.channelPostsOnly));
+        items.add(UItem.asCheck(basewibGuardRow, "Guard Harga @BASEWIB", "Tahan balasan di bawah harga minimal @BASEWIB").setChecked(cfg.basewibPriceGuardEnabled));
+        items.add(UItem.asCheck(subtleVariationRow, "Variasi Teks Halus", "Sisipkan variasi ringan untuk mengurangi deteksi spam").setChecked(cfg.subtleTextVariation));
+        items.add(UItem.asButton(delayRow, "Jeda Kirim Acak (Jitter)", (cfg.minDelayMs / 1000) + "–" + (cfg.maxDelayMs / 1000) + " detik"));
+        items.add(UItem.asButton(rateLimitRow, "Batas Balasan / Menit", cfg.maxRepliesPerMinute + " / menit"));
+        items.add(UItem.asButton(cooldownRow, "Cooldown per Grup", cfg.perChatCooldownSec + " detik"));
+        items.add(UItem.asShadow(null));
+
+        items.add(UItem.asHeader("Log & Cadangan"));
+        items.add(UItem.asButton(logsRow, R.drawable.msg_log, "Log Aktivitas", store.getLogsSnapshot().size() + " catatan"));
+        items.add(UItem.asButton(exportRow, R.drawable.msg_copy, "Export Aturan (Salin JSON)"));
+        items.add(UItem.asButton(importRow, R.drawable.msg_download, "Import Aturan (Tempel JSON)"));
+        items.add(UItem.asShadow(null));
+    }
+
+    @Override
+    protected void onItemClick(UItem item, View view, int position, float x, float y) {
+        AutoSendStore store = AutoSendStore.getInstance(currentAccount);
+        AutoSendModels.AutoSendConfig cfg = store.getConfigSnapshot();
+        int id = item.id;
+
+        if (id == enabledRow) {
+            cfg.enabled = !cfg.enabled;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.enabled);
+            NyxAutoSendService.syncServiceState(getParentActivity());
+        } else if (id == dryRunRow) {
+            cfg.dryRunConfirmMode = !cfg.dryRunConfirmMode;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.dryRunConfirmMode);
+        } else if (id == bgKeepAliveRow) {
+            cfg.backgroundKeepAlive = !cfg.backgroundKeepAlive;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.backgroundKeepAlive);
+            NyxAutoSendService.syncServiceState(getParentActivity());
+        } else if (id == batteryOptRow) {
+            requestBatteryOptimizationExemption();
+        } else if (id == whitelistRow) {
+            presentFragment(new NyxAutoSendWhitelistActivity());
+        } else if (id == rulesRow) {
+            presentFragment(new NyxAutoSendRulesActivity());
+        } else if (id == strictWtbRow) {
+            cfg.strictWtbFilter = !cfg.strictWtbFilter;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.strictWtbFilter);
+        } else if (id == paidPromoteRow) {
+            cfg.paidPromoteDetection = !cfg.paidPromoteDetection;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.paidPromoteDetection);
+        } else if (id == channelPostsOnlyRow) {
+            cfg.channelPostsOnly = !cfg.channelPostsOnly;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.channelPostsOnly);
+        } else if (id == basewibGuardRow) {
+            cfg.basewibPriceGuardEnabled = !cfg.basewibPriceGuardEnabled;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.basewibPriceGuardEnabled);
+        } else if (id == subtleVariationRow) {
+            cfg.subtleTextVariation = !cfg.subtleTextVariation;
+            store.saveConfig(cfg);
+            if (view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(cfg.subtleTextVariation);
+        } else if (id == delayRow) {
+            List<String> options = Arrays.asList("1–3 detik", "2–5 detik", "3–7 detik", "5–10 detik");
+            int[][] bounds = {{1000, 3000}, {2000, 5000}, {3000, 7000}, {5000, 10000}};
+            int currentIdx = 1;
+            for (int i = 0; i < bounds.length; i++) {
+                if (cfg.minDelayMs == bounds[i][0] && cfg.maxDelayMs == bounds[i][1]) {
+                    currentIdx = i;
+                    break;
+                }
+            }
+            showPopup(options, currentIdx, item, view, idx -> {
+                cfg.minDelayMs = bounds[idx][0];
+                cfg.maxDelayMs = bounds[idx][1];
+                store.saveConfig(cfg);
+                listView.adapter.update(true);
+            });
+        } else if (id == rateLimitRow) {
+            List<String> options = Arrays.asList("3 / menit", "5 / menit", "8 / menit", "12 / menit");
+            int[] values = {3, 5, 8, 12};
+            int currentIdx = 1;
+            for (int i = 0; i < values.length; i++) {
+                if (cfg.maxRepliesPerMinute == values[i]) currentIdx = i;
+            }
+            showPopup(options, currentIdx, item, view, idx -> {
+                cfg.maxRepliesPerMinute = values[idx];
+                store.saveConfig(cfg);
+                listView.adapter.update(true);
+            });
+        } else if (id == cooldownRow) {
+            List<String> options = Arrays.asList("5 detik", "8 detik", "15 detik", "30 detik");
+            int[] values = {5, 8, 15, 30};
+            int currentIdx = 1;
+            for (int i = 0; i < values.length; i++) {
+                if (cfg.perChatCooldownSec == values[i]) currentIdx = i;
+            }
+            showPopup(options, currentIdx, item, view, idx -> {
+                cfg.perChatCooldownSec = values[idx];
+                store.saveConfig(cfg);
+                listView.adapter.update(true);
+            });
+        } else if (id == logsRow) {
+            presentFragment(new NyxAutoSendLogsActivity());
+        } else if (id == exportRow) {
+            AndroidUtilities.addToClipboard(store.exportJson());
+            BulletinFactory.of(this).createCopyLinkBulletin().show();
+        } else if (id == importRow) {
+            showImportDialog(store);
+        }
+    }
+
+    private void showImportDialog(AutoSendStore store) {
+        Context ctx = getParentActivity();
+        if (ctx == null) return;
+        LinearLayout container = new LinearLayout(ctx);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+
+        EditTextBoldCursor edit = new EditTextBoldCursor(ctx);
+        edit.setHint("Tempel JSON hasil export di sini...");
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        edit.setMinLines(4);
+        edit.setMaxLines(8);
+        container.addView(edit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        AlertDialog.Builder b = new AlertDialog.Builder(ctx, resourcesProvider);
+        b.setTitle("Import Konfigurasi JSON");
+        b.setView(container);
+        b.setPositiveButton("Import", (d, w) -> {
+            if (store.importJson(edit.getText().toString())) {
+                NyxAutoSendService.syncServiceState(ctx);
+                listView.adapter.update(true);
+                BulletinFactory.of(this).createSuccessBulletin("Konfigurasi berhasil diimport").show();
+            } else {
+                BulletinFactory.of(this).createErrorBulletin("Format JSON tidak valid").show();
+            }
+        });
+        b.setNegativeButton("Batal", null);
+        showDialog(b.create());
+    }
+
+    private boolean isIgnoringBatteryOptimizations() {
+        try {
+            Context ctx = getParentActivity();
+            if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true;
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        } catch (Throwable ignore) {
+            return false;
+        }
+    }
+
+    private void requestBatteryOptimizationExemption() {
+        try {
+            Context ctx = getParentActivity();
+            if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            intent.setData(Uri.parse("package:" + ctx.getPackageName()));
+            ctx.startActivity(intent);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            try {
+                Context ctx = getParentActivity();
+                if (ctx != null) {
+                    ctx.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+}

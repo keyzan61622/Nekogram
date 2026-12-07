@@ -200,7 +200,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         }
         var id = item.id;
         if (id == nyxAutoSendRow) {
-            presentFragment(new com.keyzan.nyxgram.ui.NyxAutoSendSettingsActivity());
+            presentFragment(new app.nyxgram.ui.NyxAutoSendSettingsActivity());
         } else if (id == chatRow) {
             presentFragment(new NekoChatSettingsActivity());
         } else if (id == generalRow) {
@@ -222,7 +222,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         } else if (id == websiteRow) {
             Browser.openUrl(getParentActivity(), "https://nekogram.app");
         } else if (id == sourceCodeRow) {
-            Browser.openUrl(getParentActivity(), "https://github.com/keyzan61622/Nekogram");
+            Browser.openUrl(getParentActivity(), "https://github.com/Nekogram/Nekogram");
         } else if (id >= sponsorRow) {
             var news = newsList.get(id - sponsorRow);
             Browser.openUrl(getParentActivity(), news.url);
@@ -310,7 +310,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             fragment.scrollToRow("useSystemEmoji", null);
         }));
 
-        searchResultList.add(new SearchResult(19999, "Nyxgram Auto-Send", "WTBS Keyword Auto-Reply & Background Service", R.drawable.msg_send, () -> presentFragment(new com.keyzan.nyxgram.ui.NyxAutoSendSettingsActivity())));
+        searchResultList.add(new SearchResult(19999, "Nyxgram Auto-Send", "WTBS Keyword Auto-Reply & Background Service", R.drawable.msg_send, () -> presentFragment(new app.nyxgram.ui.NyxAutoSendSettingsActivity())));
         searchResultList.add(new SearchResult(20000, LocaleController.getString(R.string.OfficialChannel), "@" + LocaleController.getString(R.string.OfficialChannelUsername), R.drawable.msg2_help, () -> getMessagesController().openByUserName(LocaleController.getString(R.string.OfficialChannelUsername), this, 1)));
         searchResultList.add(new SearchResult(20001, LocaleController.getString(R.string.OfficialSite), "nekogram.app", R.drawable.msg2_help, () -> Browser.openUrl(getParentActivity(), "https://nekogram.app")));
         searchResultList.add(new SearchResult(20002, LocaleController.getString(R.string.ViewSourceCode), "GitHub", R.drawable.msg2_help, () -> Browser.openUrl(getParentActivity(), "https://github.com/Nekogram/Nekogram")));
