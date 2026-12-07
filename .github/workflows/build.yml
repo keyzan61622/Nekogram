@@ -96,39 +96,34 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "$GOOGLE_SERVICES_JSON" | base64 --decode > TMessagesProj_App/google-services.json
           else
-            python3 -c '
-import json
-data = {
-  "project_info": {
-    "project_number": "123456789012",
-    "project_id": "nyxgram-placeholder",
-    "storage_bucket": "nyxgram-placeholder.appspot.com"
-  },
-  "client": [
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:0000000000000001",
-        "android_client_info": {"package_name": "com.keyzan.nyxgram"}
-      },
-      "oauth_client": [],
-      "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
-      "services": {"appinvite_service": {"other_platform_oauth_client": []}}
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:0000000000000002",
-        "android_client_info": {"package_name": "com.keyzan.nyxgram.beta"}
-      },
-      "oauth_client": [],
-      "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
-      "services": {"appinvite_service": {"other_platform_oauth_client": []}}
-    }
-  ],
-  "configuration_version": "1"
-}
-with open("TMessagesProj_App/google-services.json", "w") as f:
-    json.dump(data, f, indent=2)
-'
+            python3 -c 'import json; data = {
+              "project_info": {
+                "project_number": "123456789012",
+                "project_id": "nyxgram-placeholder",
+                "storage_bucket": "nyxgram-placeholder.appspot.com"
+              },
+              "client": [
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:123456789012:android:0000000000000001",
+                    "android_client_info": {"package_name": "com.keyzan.nyxgram"}
+                  },
+                  "oauth_client": [],
+                  "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
+                  "services": {"appinvite_service": {"other_platform_oauth_client": []}}
+                },
+                {
+                  "client_info": {
+                    "mobilesdk_app_id": "1:123456789012:android:0000000000000002",
+                    "android_client_info": {"package_name": "com.keyzan.nyxgram.beta"}
+                  },
+                  "oauth_client": [],
+                  "api_key": [{"current_key": "AIzaSyPlaceholderKeyForNyxgramBuildOnly0"}],
+                  "services": {"appinvite_service": {"other_platform_oauth_client": []}}
+                }
+              ],
+              "configuration_version": "1"
+            }; open("TMessagesProj_App/google-services.json", "w").write(json.dumps(data, indent=2))'
           fi
 
       - name: Run AutoSend Unit Tests
