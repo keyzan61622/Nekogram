@@ -149,4 +149,35 @@ public class AutoSendEngineTest {
         );
         assertTrue(freeCanva.valid);
     }
+
+    @Test
+    public void testNormalizeDialogIdAndChannelSenderFallback() {
+        assertEquals(-5900651458L, AutoSendModels.normalizeDialogId(-1005900651458L));
+        assertEquals(-5900651458L, AutoSendModels.normalizeDialogId(1005900651458L));
+        assertEquals(-5900651458L, AutoSendModels.normalizeDialogId(-5900651458L));
+        assertEquals(-5900651458L, AutoSendModels.normalizeDialogId(5900651458L));
+        assertTrue(BaseWibPriceGuard.isBasewibGroup(-1611324665L, "Some Group", ""));
+
+        KeywordMatcher matcher = new KeywordMatcher();
+        AutoSendModels.AutoSendRule rule = new AutoSendModels.AutoSendRule(
+                "Canva Pro",
+                true,
+                Collections.singletonList("canva"),
+                Collections.emptyList(),
+                "Ready {product_name} kak {sender}, silakan DM ya!",
+                10000,
+                "",
+                false
+        );
+        AutoSendModels.MatchResult channelPost = matcher.matchMessage(
+                "#wtb canva pro 1b fast",
+                Collections.singletonList(rule),
+                "",
+                "VELORA ARCHIVE · CHAT",
+                null,
+                true
+        );
+        assertTrue(channelPost.matched);
+        assertEquals("Ready Canva Pro kak, silakan DM ya!", channelPost.suggestedReply);
+    }
 }

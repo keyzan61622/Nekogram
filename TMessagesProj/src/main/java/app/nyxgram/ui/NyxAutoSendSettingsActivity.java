@@ -18,6 +18,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextBoldCursor;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import tw.nekomimi.nekogram.helpers.PopupHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 
 /**
@@ -172,10 +174,11 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
                     break;
                 }
             }
-            showPopup(options, currentIdx, item, view, idx -> {
-                cfg.minDelayMs = bounds[idx][0];
-                cfg.maxDelayMs = bounds[idx][1];
-                store.saveConfig(cfg);
+            PopupHelper.show(options, "Jeda Kirim Acak (Jitter)", currentIdx, this, null, idx -> {
+                AutoSendModels.AutoSendConfig fresh = store.getConfigSnapshot();
+                fresh.minDelayMs = bounds[idx][0];
+                fresh.maxDelayMs = bounds[idx][1];
+                store.saveConfig(fresh);
                 listView.adapter.update(true);
             });
         } else if (id == rateLimitRow) {
@@ -185,9 +188,10 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
             for (int i = 0; i < values.length; i++) {
                 if (cfg.maxRepliesPerMinute == values[i]) currentIdx = i;
             }
-            showPopup(options, currentIdx, item, view, idx -> {
-                cfg.maxRepliesPerMinute = values[idx];
-                store.saveConfig(cfg);
+            PopupHelper.show(options, "Batas Balasan / Menit", currentIdx, this, null, idx -> {
+                AutoSendModels.AutoSendConfig fresh = store.getConfigSnapshot();
+                fresh.maxRepliesPerMinute = values[idx];
+                store.saveConfig(fresh);
                 listView.adapter.update(true);
             });
         } else if (id == cooldownRow) {
@@ -197,9 +201,10 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
             for (int i = 0; i < values.length; i++) {
                 if (cfg.perChatCooldownSec == values[i]) currentIdx = i;
             }
-            showPopup(options, currentIdx, item, view, idx -> {
-                cfg.perChatCooldownSec = values[idx];
-                store.saveConfig(cfg);
+            PopupHelper.show(options, "Cooldown per Grup", currentIdx, this, null, idx -> {
+                AutoSendModels.AutoSendConfig fresh = store.getConfigSnapshot();
+                fresh.perChatCooldownSec = values[idx];
+                store.saveConfig(fresh);
                 listView.adapter.update(true);
             });
         } else if (id == logsRow) {
@@ -221,6 +226,16 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
 
         EditTextBoldCursor edit = new EditTextBoldCursor(ctx);
         edit.setHint("Tempel JSON hasil export di sini...");
+        edit.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        edit.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, resourcesProvider));
+        edit.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        edit.setCursorSize(AndroidUtilities.dp(20));
+        edit.setCursorWidth(1.5f);
+        edit.setLineColors(
+                Theme.getColor(Theme.key_windowBackgroundWhiteInputField, resourcesProvider),
+                Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated, resourcesProvider),
+                Theme.getColor(Theme.key_text_RedRegular, resourcesProvider)
+        );
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         edit.setMinLines(4);
         edit.setMaxLines(8);

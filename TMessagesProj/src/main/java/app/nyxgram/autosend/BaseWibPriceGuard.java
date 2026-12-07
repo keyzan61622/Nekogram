@@ -15,7 +15,10 @@ import java.util.regex.Pattern;
  */
 public final class BaseWibPriceGuard {
 
-    private static final Set<Long> DEFAULT_BASEWIB_IDS = new HashSet<>(Arrays.asList(-1001611324665L, -1002872778080L));
+    private static final Set<Long> DEFAULT_BASEWIB_IDS = new HashSet<>(Arrays.asList(
+            -1001611324665L, -1611324665L,
+            -1002872778080L, -2872778080L
+    ));
 
     private static final Pattern NON_BASEWIB_SHIELD_RE = Pattern.compile(
             "\\b(?:netflix|netf|robux|rbx|visend|vipluss?|roblox|heartopia|canva|chatgpt|gpt\\+?|gpt\\s*go|"
@@ -102,7 +105,8 @@ public final class BaseWibPriceGuard {
         if (unameNorm.contains("basewib") || titleNorm.contains("basewib")) {
             return true;
         }
-        return DEFAULT_BASEWIB_IDS.contains(groupId);
+        return DEFAULT_BASEWIB_IDS.contains(groupId)
+                || DEFAULT_BASEWIB_IDS.contains(AutoSendModels.normalizeDialogId(groupId));
     }
 
     private static String formatRp(double amount) {

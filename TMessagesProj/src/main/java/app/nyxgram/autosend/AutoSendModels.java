@@ -140,4 +140,25 @@ public final class AutoSendModels {
         }
         return sb.toString();
     }
+
+    /**
+     * Normalizes Bot API (-100xxxxxxxxxx) or positive chat IDs to Telegram Android's dialogId format (-chatId).
+     */
+    public static long normalizeDialogId(long rawId) {
+        if (rawId == 0L) {
+            return 0L;
+        }
+        long abs = Math.abs(rawId);
+        String digits = String.valueOf(abs);
+        if (digits.startsWith("100") && digits.length() >= 11) {
+            try {
+                long stripped = Long.parseLong(digits.substring(3));
+                if (stripped > 0L) {
+                    return -stripped;
+                }
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        return -abs;
+    }
 }

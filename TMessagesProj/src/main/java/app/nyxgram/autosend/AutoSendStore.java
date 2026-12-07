@@ -107,6 +107,14 @@ public final class AutoSendStore {
         }
         if (whitelistedChatIds == null) {
             whitelistedChatIds = new LinkedHashSet<>();
+        } else {
+            Set<Long> normalized = new LinkedHashSet<>();
+            for (Long id : whitelistedChatIds) {
+                if (id != null && id != 0L) {
+                    normalized.add(AutoSendModels.normalizeDialogId(id));
+                }
+            }
+            whitelistedChatIds = normalized;
         }
 
         String titlesJson = prefs.getString(KEY_WHITELIST_TITLES, null);
@@ -119,6 +127,14 @@ public final class AutoSendStore {
         }
         if (whitelistTitles == null) {
             whitelistTitles = new HashMap<>();
+        } else {
+            Map<Long, String> normalizedTitles = new HashMap<>();
+            for (Map.Entry<Long, String> entry : whitelistTitles.entrySet()) {
+                if (entry.getKey() != null && entry.getKey() != 0L) {
+                    normalizedTitles.put(AutoSendModels.normalizeDialogId(entry.getKey()), entry.getValue());
+                }
+            }
+            whitelistTitles = normalizedTitles;
         }
 
         String procJson = prefs.getString(KEY_PROCESSED, null);
@@ -231,18 +247,23 @@ public final class AutoSendStore {
     }
 
     public synchronized boolean isGroupWhitelisted(long dialogId) {
-        return whitelistedChatIds.contains(dialogId);
+        long norm = AutoSendModels.normalizeDialogId(dialogId);
+        return whitelistedChatIds.contains(dialogId) || whitelistedChatIds.contains(norm);
     }
 
     public synchronized void setGroupWhitelisted(long dialogId, String title, boolean whitelisted) {
+        long norm = AutoSendModels.normalizeDialogId(dialogId);
+        if (norm == 0L) return;
         if (whitelisted) {
-            whitelistedChatIds.add(dialogId);
+            whitelistedChatIds.add(norm);
             if (title != null && !title.trim().isEmpty()) {
-                whitelistTitles.put(dialogId, title.trim());
+                whitelistTitles.put(norm, title.trim());
             }
         } else {
             whitelistedChatIds.remove(dialogId);
+            whitelistedChatIds.remove(norm);
             whitelistTitles.remove(dialogId);
+            whitelistTitles.remove(norm);
         }
         prefs.edit()
                 .putString(KEY_WHITELIST, GSON.toJson(whitelistedChatIds))
@@ -321,11 +342,23 @@ public final class AutoSendStore {
                 prefs.edit().putString(KEY_RULES, GSON.toJson(this.rules)).apply();
             }
             if (bundle.whitelistedChatIds != null) {
-                this.whitelistedChatIds = new LinkedHashSet<>(bundle.whitelistedChatIds);
+                Set<Long> normalized = new LinkedHashSet<>();
+                for (Long id : bundle.whitelistedChatIds) {
+                    if (id != null && id != 0L) {
+                        normalized.add(AutoSendModels.normalizeDialogId(id));
+                    }
+                }
+                this.whitelistedChatIds = normalized;
                 prefs.edit().putString(KEY_WHITELIST, GSON.toJson(this.whitelistedChatIds)).apply();
             }
             if (bundle.whitelistTitles != null) {
-                this.whitelistTitles = new HashMap<>(bundle.whitelistTitles);
+                Map<Long, String> normalizedTitles = new HashMap<>();
+                for (Map.Entry<Long, String> entry : bundle.whitelistTitles.entrySet()) {
+                    if (entry.getKey() != null && entry.getKey() != 0L) {
+                        normalizedTitles.put(AutoSendModels.normalizeDialogId(entry.getKey()), entry.getValue());
+                    }
+                }
+                this.whitelistTitles = normalizedTitles;
                 prefs.edit().putString(KEY_WHITELIST_TITLES, GSON.toJson(this.whitelistTitles)).apply();
             }
             refreshGlobalBackgroundFlag();

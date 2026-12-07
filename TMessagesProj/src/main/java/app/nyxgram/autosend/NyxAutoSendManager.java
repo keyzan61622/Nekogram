@@ -169,11 +169,12 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
 
         final boolean senderIsBot = sender != null && sender.bot;
         final String senderUsername = sender != null ? sender.username : null;
-        final String senderName = buildSenderDisplayName(sender, chat);
+        final String senderName = buildSenderDisplayName(sender);
+        final String logSenderName = senderName.isEmpty() ? "Menfess/Channel" : senderName;
 
         workerQueue.postRunnable(() -> evaluateAndDispatch(
                 obj, dialogId, msgId, chatTitle, chatUsername, postAuthor, fwdFromName,
-                senderIsBot, senderName, senderUsername, rawText, config, store
+                senderIsBot, senderName, logSenderName, senderUsername, rawText, config, store
         ));
     }
 
@@ -187,6 +188,7 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
             String fwdFromName,
             boolean senderIsBot,
             String senderName,
+            String logSenderName,
             String senderUsername,
             String rawText,
             AutoSendModels.AutoSendConfig config,
@@ -197,7 +199,7 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
                     senderIsBot, senderName, senderUsername, chatTitle, postAuthor, fwdFromName, rawText
             );
             if (ignoreRes.ignored) {
-                store.addLog("SKIP_IGNORE", dialogId, chatTitle, msgId, senderName, "", ignoreRes.reason);
+                store.addLog("SKIP_IGNORE", dialogId, chatTitle, msgId, logSenderName, "", ignoreRes.reason);
                 return;
             }
 
@@ -206,7 +208,7 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
                         rawText, chatTitle, postAuthor, config.charLimit, config.charLimitEnabled
                 );
                 if (promo.paidPromote) {
-                    store.addLog("SKIP_PROMO", dialogId, chatTitle, msgId, senderName, "", promo.reason);
+                    store.addLog("SKIP_PROMO", dialogId, chatTitle, msgId, logSenderName, "", promo.reason);
                     return;
                 }
             }
@@ -228,20 +230,20 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
                         replyText, match.rule.name, match.rule.productCategory, config.starsRateTier
                 );
                 if (!bw.valid) {
-                    store.addLog("BLOCK_BASEWIB", dialogId, chatTitle, msgId, senderName, match.rule.name, bw.shortReason());
+                    store.addLog("BLOCK_BASEWIB", dialogId, chatTitle, msgId, logSenderName, match.rule.name, bw.shortReason());
                     return;
                 }
             }
 
             if (config.dryRunConfirmMode) {
-                store.addLog("MATCH_DRY_RUN", dialogId, chatTitle, msgId, senderName, match.rule.name, "Draft: " + replyText);
-                postMatchNotification(chatTitle, senderName, match.rule.name, replyText, dialogId, msgId);
+                store.addLog("MATCH_DRY_RUN", dialogId, chatTitle, msgId, logSenderName, match.rule.name, "Draft: " + replyText);
+                postMatchNotification(chatTitle, logSenderName, match.rule.name, replyText, dialogId, msgId);
                 return;
             }
 
             long delayMs = computeDispatchDelayMs(dialogId, config);
             if (delayMs < 0) {
-                store.addLog("SKIP_RATELIMIT", dialogId, chatTitle, msgId, senderName, match.rule.name, "Rate limit / cooldown per chat aktif");
+                store.addLog("SKIP_RATELIMIT", dialogId, chatTitle, msgId, logSenderName, match.rule.name, "Rate limit / cooldown per chat aktif");
                 return;
             }
 
@@ -270,10 +272,10 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
                             false
                     );
                     SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                    store.addLog("AUTO_REPLY_OK", dialogId, chatTitle, msgId, senderName, match.rule.name, finalReply);
+                    store.addLog("AUTO_REPLY_OK", dialogId, chatTitle, msgId, logSenderName, match.rule.name, finalReply);
                 } catch (Throwable sendErr) {
                     FileLog.e(sendErr);
-                    store.addLog("AUTO_REPLY_ERR", dialogId, chatTitle, msgId, senderName, match.rule.name, String.valueOf(sendErr.getMessage()));
+                    store.addLog("AUTO_REPLY_ERR", dialogId, chatTitle, msgId, logSenderName, match.rule.name, String.valueOf(sendErr.getMessage()));
                 }
             }, delayMs);
         } catch (Throwable t) {
@@ -334,7 +336,7 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
         return null;
     }
 
-    private static String buildSenderDisplayName(TLRPC.User sender, TLRPC.Chat chat) {
+    private static String buildSenderDisplayName(TLRPC.User sender) {
         if (sender != null) {
             String first = sender.first_name != null ? sender.first_name.trim() : "";
             String last = sender.last_name != null ? sender.last_name.trim() : "";
@@ -342,10 +344,7 @@ public final class NyxAutoSendManager implements NotificationCenter.Notification
             if (!full.isEmpty()) return full;
             if (!TextUtils.isEmpty(sender.username)) return sender.username;
         }
-        if (chat != null && !TextUtils.isEmpty(chat.title)) {
-            return chat.title;
-        }
-        return "Kak";
+        return "";
     }
 
     private void postMatchNotification(String chatTitle, String senderName, String ruleName, String draftReply, long dialogId, int msgId) {

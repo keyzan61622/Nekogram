@@ -201,18 +201,27 @@ public final class KeywordMatcher {
         return null;
     }
 
+    private static final Pattern KAK_SENDER_RE = Pattern.compile("(?i)\\b(kak|kakak)\\s+\\{sender\\}");
+
     private String renderTemplate(AutoSendModels.AutoSendRule rule, String senderName) {
-        String safeSender = (senderName == null || senderName.trim().isEmpty()) ? "Kak" : senderName.trim();
+        String cleanSender = senderName == null ? "" : senderName.trim();
         String template = (rule.replyTemplate != null && !rule.replyTemplate.trim().isEmpty())
                 ? rule.replyTemplate
                 : "Halo {sender}, saya menyediakan {product_name}. Silakan DM ya.";
         NumberFormat nf = NumberFormat.getIntegerInstance(Locale.US);
         String formattedPrice = "Rp " + nf.format(Math.round(rule.productPrice)).replace(",", ".");
-        return template
-                .replace("{sender}", safeSender)
+        String rendered;
+        if (cleanSender.isEmpty()) {
+            rendered = KAK_SENDER_RE.matcher(template).replaceAll("$1").replace("{sender}", "Kak");
+        } else {
+            rendered = template.replace("{sender}", cleanSender);
+        }
+        return rendered
                 .replace("{product_name}", rule.name)
                 .replace("{product}", rule.name)
-                .replace("{price}", formattedPrice);
+                .replace("{price}", formattedPrice)
+                .replaceAll("[ \\t]{2,}", " ")
+                .trim();
     }
 
     public AutoSendModels.MatchResult matchMessage(

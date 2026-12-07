@@ -1,6 +1,7 @@
 package app.nyxgram.ui;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.text.InputType;
 import android.view.View;
 import android.widget.CheckBox;
@@ -13,6 +14,7 @@ import app.nyxgram.autosend.AutoSendStore;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
@@ -122,11 +124,15 @@ public class NyxAutoSendRulesActivity extends BaseNekoSettingsActivity {
 
         CheckBox serbaCheck = new CheckBox(ctx);
         serbaCheck.setText("Mode Toko Serba-Serbi (Cocokkan semua pesan WTB)");
+        serbaCheck.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        serbaCheck.setButtonTintList(ColorStateList.valueOf(Theme.getColor(Theme.key_checkboxSquareBackground, resourcesProvider)));
         serbaCheck.setChecked(existing != null && existing.matchAllWtb);
         form.addView(serbaCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
 
         CheckBox activeCheck = new CheckBox(ctx);
         activeCheck.setText("Aturan Aktif");
+        activeCheck.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        activeCheck.setButtonTintList(ColorStateList.valueOf(Theme.getColor(Theme.key_checkboxSquareBackground, resourcesProvider)));
         activeCheck.setChecked(existing == null || existing.enabled);
         form.addView(activeCheck, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
 
@@ -170,6 +176,16 @@ public class NyxAutoSendRulesActivity extends BaseNekoSettingsActivity {
         EditTextBoldCursor ed = new EditTextBoldCursor(ctx);
         ed.setHint(hint);
         ed.setText(value);
+        ed.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        ed.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, resourcesProvider));
+        ed.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        ed.setCursorSize(AndroidUtilities.dp(20));
+        ed.setCursorWidth(1.5f);
+        ed.setLineColors(
+                Theme.getColor(Theme.key_windowBackgroundWhiteInputField, resourcesProvider),
+                Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated, resourcesProvider),
+                Theme.getColor(Theme.key_text_RedRegular, resourcesProvider)
+        );
         ed.setInputType(inputType);
         parent.addView(ed, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 6));
         return ed;
