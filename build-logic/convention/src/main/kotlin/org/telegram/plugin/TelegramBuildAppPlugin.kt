@@ -52,7 +52,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                 val abi = output.filters.find { it.filterType == FilterConfiguration.FilterType.ABI }?.identifier
                 val abiName = abi ?: "universal"
                 output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
-                output.outputFileName.set("Nekogram-${output.versionName.get()}-${baseVersionCode}-${abiName}.apk")
+                output.outputFileName.set("Nyxgram-${output.versionName.get()}-${baseVersionCode}-${abiName}.apk")
             }
         }
 

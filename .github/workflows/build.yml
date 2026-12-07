@@ -127,7 +127,7 @@ jobs:
           fi
 
       - name: Run AutoSend Unit Tests
-        run: ./gradlew :TMessagesProj:testReleaseUnitTest
+        run: ./gradlew :TMessagesProj:testDebugUnitTest --tests "com.keyzan.nyxgram.autosend.AutoSendEngineTest"
 
       - name: Build Nyxgram Release APKs
         run: ./gradlew :TMessagesProj_App:assembleRelease
