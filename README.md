@@ -1,29 +1,43 @@
-# 🐾 Nekogram
-[![Crowdin](https://badges.crowdin.net/e/a094217ac83905ae1625526d59bba8dc/localized.svg)](https://neko.crowdin.com/nekogram)  
-Nekogram is a third-party Telegram client with not many but useful modifications.
+# Nyxgram
 
-- Website: https://nekogram.app
-- Telegram channel: https://t.me/nekoupdates
-- Downloads: https://nekogram.app/download
-- Feedback: https://github.com/Nekogram/Nekogram/issues
+**Nyxgram** (`app.nyxgram.android`) is a custom open-source Android Telegram client featuring a built-in **WTBS Keyword Auto-Send Engine** and **Background Keep-Alive Service**.
 
-## API, Protocol documentation
+## Key Features
 
-Telegram API manuals: https://core.telegram.org/api
+- **Native Keyword Auto-Send Engine**
+  - Local per-account rule management (positive keywords, negative/exclusion keywords, custom reply templates with `{sender}`, `{product_name}`, `{price}`, and *Serba-Serbi* catch-all mode).
+  - Multi-stage WTBS filtering: Strict WTB Intent Filter, Paid Promote Detector, Ignore Filter (bots, `JGN REPLY`, admin test traps, base notices), Channel Posts Only toggle, and `@BASEWIB` minimum-price guard.
+  - Anti-spam protections: random jitter delay, per-chat cooldown, per-minute reply cap, message deduplication, subtle text variation, and Dry-Run / Notification-only mode.
+  - Local JSON Export/Import and activity logs under **Settings → Nyxgram Settings → Nyxgram Auto-Send**.
+- **Background Keep-Alive**
+  - Dedicated `NyxAutoSendService` Foreground Service (`dataSync`) with partial wakelock and `ConnectionsManager` background pause bypass while Auto-Send is active.
+- **Automated Cloud Builds (GitHub Actions)**
+  - Runs JUnit tests (`AutoSendEngineTest`) and builds signed release APKs (`universal`, `arm64-v8a`, `x86_64`) automatically via `.github/workflows/build.yml`.
 
-MTProto protocol manuals: https://core.telegram.org/mtproto
+## Building via GitHub Actions
 
-## Compilation Guide
+1. Add the following **Repository Secrets** under **Settings → Secrets and variables → Actions**:
+   - `API_ID` — your Telegram API ID from https://my.telegram.org
+   - `API_HASH` — your Telegram API Hash from https://my.telegram.org
+   - *(Optional)* `GOOGLE_SERVICES_JSON` (base64-encoded Firebase `google-services.json` for `app.nyxgram.android` & `app.nyxgram.android.beta`; a placeholder config is generated automatically if omitted)
+   - *(Optional)* `KEYSTORE_JKS`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` for custom release signing
+2. Push to `main` or trigger **Build Nyxgram APK** from the **Actions** tab.
+3. Download the **`nyxgram-apks`** artifact once the workflow completes.
 
-1. Download the Nekogram source code ( `git clone --recursive --shallow-submodules https://github.com/Nekogram/Nekogram.git` )
-1. Fill out storeFile, storePassword, keyAlias, keyPassword in local.properties to access your release.keystore
-1. Go to https://console.firebase.google.com/, create two android apps with application IDs tw.nekomimi.nekogram and tw.nekomimi.nekogram.beta, turn on firebase messaging and download `google-services.json`, which should be copied into `TMessagesProj` folder.
-1. Open the project in the Studio (note that it should be opened, NOT imported).
-1. Fill out values in `TMessagesProj/src/main/java/tw/nekomimi/nekogram/Extra.java` – there’s a link for each of the variables showing where and which data to obtain.
-1. You are ready to compile Nekogram.
+## Local Compilation
 
-## Localization
+1. Clone recursively:
+   ```bash
+   git clone --recursive <repository-url>
+   ```
+2. Add `apiId`, `apiHash`, and keystore properties (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) to `local.properties`.
+3. Place `google-services.json` (configured for `app.nyxgram.android` and `app.nyxgram.android.beta`) in `TMessagesProj_App/`.
+4. Run unit tests and assemble release APKs:
+   ```bash
+   ./gradlew :TMessagesProj:testDebugUnitTest --tests "app.nyxgram.autosend.AutoSendEngineTest"
+   ./gradlew :TMessagesProj_App:assembleRelease
+   ```
 
-Nekogram is forked from Telegram, thus most locales follows the translations of Telegram for Android, checkout https://translations.telegram.org/en/android/.
+## License
 
-As for the Nekogram specialized strings, we use Crowdin to translate Nekogram. Join project at https://neko.crowdin.com/nekogram. Help us bring Nekogram to the world!
+Licensed under the **GNU General Public License v2 or later** (see [LICENSE](LICENSE)), derived from Telegram for Android and open-source community modifications.
