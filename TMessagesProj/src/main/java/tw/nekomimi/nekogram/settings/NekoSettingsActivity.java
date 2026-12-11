@@ -1,6 +1,7 @@
 package tw.nekomimi.nekogram.settings;
 
 import android.content.Context;
+import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -23,6 +24,8 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Cells.SettingsSearchCell;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
@@ -47,6 +50,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private final List<ConfigHelper.News> newsList = new ArrayList<>();
 
     private final int nyxAutoSendRow = rowId++;
+    private final int nyxServiceRow = rowId++;
     private final int generalRow = rowId++;
     private final int appearanceRow = rowId++;
     private final int chatRow = rowId++;
@@ -160,6 +164,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asCustomShadow(topView, 200 - 12));
 
         items.add(UItem.asButton(nyxAutoSendRow, R.drawable.msg_send, "Nyxgram Auto-Send").slug("nyxAutoSend"));
+        items.add(UItem.asButton(nyxServiceRow, R.drawable.msg_list, "Layanan WTBS").slug("nyxServices"));
         items.add(UItem.asButton(generalRow, R.drawable.msg_media, LocaleController.getString(R.string.General)).slug("general"));
         items.add(UItem.asButton(appearanceRow, R.drawable.msg_theme, LocaleController.getString(R.string.ChangeChannelNameColor2)).slug("appearance"));
         items.add(UItem.asButton(chatRow, R.drawable.msg_discussion, LocaleController.getString(R.string.Chat)).slug("chat"));
@@ -192,7 +197,9 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             return;
         }
         var id = item.id;
-        if (id == nyxAutoSendRow) {
+        if (id == nyxServiceRow) {
+            openWtbsServices();
+        } else if (id == nyxAutoSendRow) {
             presentFragment(new app.nyxgram.ui.NyxAutoSendSettingsActivity());
         } else if (id == chatRow) {
             presentFragment(new NekoChatSettingsActivity());
@@ -265,6 +272,24 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         return new NekoSettingsActivity();
     }
 
+    private void openWtbsServices() {
+        var controller = getMessagesController();
+        controller.getUserNameResolver().resolve("automessagewtbs_bot", peer -> {
+            if (getParentActivity() == null || isFinishing()) return;
+            var bot = peer == null || peer <= 0 ? null : controller.getUser(peer);
+            if (bot == null || !bot.bot) {
+                BulletinFactory.of(this).createErrorBulletin(LocaleController.getString(R.string.NoUsernameFound)).show();
+                return;
+            }
+            Bundle args = new Bundle();
+            args.putLong("user_id", peer);
+            args.putString("botUser", "nyxgram");
+            ChatActivity chat = new ChatActivity(args);
+            chat.setCurrentAccount(currentAccount);
+            presentFragment(chat);
+        });
+    }
+
     private ArrayList<SearchResult> createSearchArray() {
         var searchResultList = new ArrayList<SearchResult>();
         var icons = new int[]{
@@ -303,6 +328,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             fragment.scrollToRow("useSystemEmoji", null);
         }));
 
+        searchResultList.add(new SearchResult(19998, "Layanan WTBS", "Produk, grup, saldo dan paket", R.drawable.msg_list, this::openWtbsServices));
         searchResultList.add(new SearchResult(19999, "Nyxgram Auto-Send", "WTBS Keyword Auto-Reply & Background Service", R.drawable.msg_send, () -> presentFragment(new app.nyxgram.ui.NyxAutoSendSettingsActivity())));
 
         return searchResultList;
