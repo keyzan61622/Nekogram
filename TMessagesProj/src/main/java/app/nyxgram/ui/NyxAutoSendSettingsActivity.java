@@ -1,5 +1,7 @@
 package app.nyxgram.ui;
 
+import android.app.Activity;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -17,6 +19,7 @@ import app.nyxgram.autosend.NyxAutoSendService;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -26,6 +29,12 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +46,10 @@ import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
  * Main Nyxgram Auto-Send settings screen.
  */
 public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
+
+    private static final int EXPORT_DOCUMENT = 0x4e58;
+    private static final int IMPORT_DOCUMENT = 0x4e59;
+    private static final int MAX_BACKUP_BYTES = 1024 * 1024;
 
     private final int enabledRow = rowId++;
     private final int dryRunRow = rowId++;
@@ -58,6 +71,8 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
     private final int logsRow = rowId++;
     private final int exportRow = rowId++;
     private final int importRow = rowId++;
+    private final int exportFileRow = rowId++;
+    private final int importFileRow = rowId++;
 
     @Override
     protected String getActionBarTitle() {
@@ -115,6 +130,8 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asButton(logsRow, R.drawable.msg_log, "Log Aktivitas", store.getLogsSnapshot().size() + " catatan"));
         items.add(UItem.asButton(exportRow, R.drawable.msg_copy, "Export Aturan (Salin JSON)"));
         items.add(UItem.asButton(importRow, R.drawable.msg_download, "Import Aturan (Tempel JSON)"));
+        items.add(UItem.asButton(exportFileRow, "Ekspor ke File JSON"));
+        items.add(UItem.asButton(importFileRow, "Impor dari File JSON"));
         items.add(UItem.asShadow(null));
     }
 
@@ -214,6 +231,94 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
             BulletinFactory.of(this).createCopyLinkBulletin().show();
         } else if (id == importRow) {
             showImportDialog(store);
+        } else if (id == exportFileRow || id == importFileRow) {
+            openBackupPicker(id == exportFileRow);
+        }
+    }
+
+    private void openBackupPicker(boolean export) {
+        Intent intent = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(export ? "application/json" : "*/*");
+        if (export) {
+            intent.putExtra(Intent.EXTRA_TITLE, "nyxgram-auto-send.json");
+        }
+        try {
+            startActivityForResult(intent, export ? EXPORT_DOCUMENT : IMPORT_DOCUMENT);
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+            BulletinFactory.of(this).createErrorBulletin("Pemilih file tidak dapat dibuka").show();
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if ((requestCode != EXPORT_DOCUMENT && requestCode != IMPORT_DOCUMENT)
+                || resultCode != Activity.RESULT_OK || data == null || data.getData() == null
+                || getParentActivity() == null) {
+            return;
+        }
+
+        ContentResolver resolver = getParentActivity().getContentResolver();
+        Uri uri = data.getData();
+        AutoSendStore store = AutoSendStore.getInstance(currentAccount);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                if (requestCode == EXPORT_DOCUMENT) {
+                    byte[] json = store.exportJson().getBytes(StandardCharsets.UTF_8);
+                    if (json.length > MAX_BACKUP_BYTES) {
+                        throw new IOException("Backup exceeds " + MAX_BACKUP_BYTES + " bytes");
+                    }
+                    try (OutputStream output = resolver.openOutputStream(uri, "wt")) {
+                        if (output == null) throw new IOException("Document unavailable");
+                        output.write(json);
+                    }
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (!isFinishing() && getParentActivity() != null) {
+                            BulletinFactory.of(this).createSuccessBulletin("File konfigurasi disimpan").show();
+                        }
+                    });
+                } else {
+                    String json = readBackup(resolver, uri);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        Context context = getParentActivity();
+                        if (isFinishing() || context == null) return;
+                        showDialog(new AlertDialog.Builder(context, resourcesProvider)
+                                .setTitle("Impor konfigurasi Auto-Send")
+                                .setMessage("Konfigurasi dari file akan diterapkan ke akun aktif. Termasuk status Auto-Send jika tersimpan di file.")
+                                .setPositiveButton("Impor", (dialog, which) -> applyBackup(store, context, json))
+                                .setNegativeButton("Batal", null)
+                                .create());
+                    });
+                }
+            } catch (IOException | RuntimeException e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!isFinishing() && getParentActivity() != null) {
+                        String message = requestCode == EXPORT_DOCUMENT
+                                ? "File gagal disimpan (maksimum 1 MB)"
+                                : "File gagal dibaca (gunakan JSON UTF-8, maksimum 1 MB)";
+                        BulletinFactory.of(this).createErrorBulletin(message).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private static String readBackup(ContentResolver resolver, Uri uri) throws IOException {
+        try (InputStream input = resolver.openInputStream(uri)) {
+            if (input == null) throw new IOException("Document unavailable");
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > MAX_BACKUP_BYTES - bytes.size()) {
+                    throw new IOException("Backup exceeds " + MAX_BACKUP_BYTES + " bytes");
+                }
+                bytes.write(buffer, 0, count);
+            }
+            return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
         }
     }
 
@@ -244,17 +349,19 @@ public class NyxAutoSendSettingsActivity extends BaseNekoSettingsActivity {
         AlertDialog.Builder b = new AlertDialog.Builder(ctx, resourcesProvider);
         b.setTitle("Import Konfigurasi JSON");
         b.setView(container);
-        b.setPositiveButton("Import", (d, w) -> {
-            if (store.importJson(edit.getText().toString())) {
-                NyxAutoSendService.syncServiceState(ctx);
-                listView.adapter.update(true);
-                BulletinFactory.of(this).createSuccessBulletin("Konfigurasi berhasil diimport").show();
-            } else {
-                BulletinFactory.of(this).createErrorBulletin("Format JSON tidak valid").show();
-            }
-        });
+        b.setPositiveButton("Import", (d, w) -> applyBackup(store, ctx, edit.getText().toString()));
         b.setNegativeButton("Batal", null);
         showDialog(b.create());
+    }
+
+    private void applyBackup(AutoSendStore store, Context context, String json) {
+        if (store.importJson(json)) {
+            NyxAutoSendService.syncServiceState(context);
+            listView.adapter.update(true);
+            BulletinFactory.of(this).createSuccessBulletin("Konfigurasi berhasil diimpor").show();
+        } else {
+            BulletinFactory.of(this).createErrorBulletin("Format cadangan Auto-Send tidak valid").show();
+        }
     }
 
     private boolean isIgnoringBatteryOptimizations() {

@@ -62,19 +62,20 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_JKS" ]; then
-            echo "$KEYSTORE_JKS" | base64 --decode > keystore.jks
-            echo "storeFile=${{ github.workspace }}/keystore.jks" >> local.properties
-            echo "storePassword=$KEYSTORE_PASSWORD" >> local.properties
-            echo "keyAlias=$KEY_ALIAS" >> local.properties
-            echo "keyPassword=$KEY_PASSWORD" >> local.properties
-          else
-            keytool -genkeypair -v -keystore keystore.jks -alias nyxgram -keyalg RSA -keysize 2048 -validity 10000 -storepass nyxgrampass -keypass nyxgrampass -dname "CN=Nyxgram, OU=Dev, O=Nyxgram, L=ID, ST=ID, C=ID"
-            echo "storeFile=${{ github.workspace }}/keystore.jks" >> local.properties
-            echo "storePassword=nyxgrampass" >> local.properties
-            echo "keyAlias=nyxgram" >> local.properties
-            echo "keyPassword=nyxgrampass" >> local.properties
+          if [[ -z "$KEYSTORE_JKS" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
+            echo "::error::Configure all four release signing secrets before building."
+            exit 1
           fi
+          umask 077
+          keystore="$RUNNER_TEMP/nyxgram-release.jks"
+          printf '%s' "$KEYSTORE_JKS" | base64 --decode > "$keystore"
+          keytool -list -keystore "$keystore" -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD > /dev/null
+          {
+            printf 'storeFile=%s\n' "$keystore"
+            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+          } >> local.properties
 
       - name: Configure API & Google Services
         env:

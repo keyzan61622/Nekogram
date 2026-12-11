@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.Strictness;
 import com.google.gson.reflect.TypeToken;
 
 import org.telegram.messenger.ApplicationLoader;
@@ -37,6 +38,7 @@ public final class AutoSendStore {
     private static final int MAX_LOGS = 150;
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson BACKUP_GSON = GSON.newBuilder().setStrictness(Strictness.STRICT).create();
     private static final AutoSendStore[] INSTANCES = new AutoSendStore[UserConfig.MAX_ACCOUNT_COUNT];
 
     private final int currentAccount;
@@ -331,15 +333,27 @@ public final class AutoSendStore {
     public synchronized boolean importJson(String json) {
         if (json == null || json.trim().isEmpty()) return false;
         try {
-            ExportBundle bundle = GSON.fromJson(json, ExportBundle.class);
-            if (bundle == null) return false;
-            if (bundle.config != null) {
-                this.config = bundle.config;
-                prefs.edit().putString(KEY_CONFIG, GSON.toJson(this.config)).apply();
+            ExportBundle bundle = BACKUP_GSON.fromJson(json, ExportBundle.class);
+            if (bundle == null || bundle.version != 1 || (bundle.config == null && bundle.rules == null
+                    && bundle.whitelistedChatIds == null && bundle.whitelistTitles == null)) {
+                return false;
             }
             if (bundle.rules != null) {
-                this.rules = new ArrayList<>(bundle.rules);
-                prefs.edit().putString(KEY_RULES, GSON.toJson(this.rules)).apply();
+                Set<String> ruleIds = new LinkedHashSet<>();
+                for (AutoSendModels.AutoSendRule rule : bundle.rules) {
+                    if (rule == null || rule.id == null || rule.id.trim().isEmpty() || !ruleIds.add(rule.id)
+                            || rule.name == null || rule.replyTemplate == null
+                            || rule.positiveKeywords == null || rule.negativeKeywords == null) {
+                        return false;
+                    }
+                }
+            }
+            SharedPreferences.Editor editor = prefs.edit();
+            if (bundle.config != null) {
+                editor.putString(KEY_CONFIG, GSON.toJson(bundle.config));
+            }
+            if (bundle.rules != null) {
+                editor.putString(KEY_RULES, GSON.toJson(bundle.rules));
             }
             if (bundle.whitelistedChatIds != null) {
                 Set<Long> normalized = new LinkedHashSet<>();
@@ -348,8 +362,8 @@ public final class AutoSendStore {
                         normalized.add(AutoSendModels.normalizeDialogId(id));
                     }
                 }
-                this.whitelistedChatIds = normalized;
-                prefs.edit().putString(KEY_WHITELIST, GSON.toJson(this.whitelistedChatIds)).apply();
+                bundle.whitelistedChatIds = normalized;
+                editor.putString(KEY_WHITELIST, GSON.toJson(normalized));
             }
             if (bundle.whitelistTitles != null) {
                 Map<Long, String> normalizedTitles = new HashMap<>();
@@ -358,12 +372,17 @@ public final class AutoSendStore {
                         normalizedTitles.put(AutoSendModels.normalizeDialogId(entry.getKey()), entry.getValue());
                     }
                 }
-                this.whitelistTitles = normalizedTitles;
-                prefs.edit().putString(KEY_WHITELIST_TITLES, GSON.toJson(this.whitelistTitles)).apply();
+                bundle.whitelistTitles = normalizedTitles;
+                editor.putString(KEY_WHITELIST_TITLES, GSON.toJson(normalizedTitles));
             }
+            editor.apply();
+            if (bundle.config != null) config = bundle.config;
+            if (bundle.rules != null) rules = bundle.rules;
+            if (bundle.whitelistedChatIds != null) whitelistedChatIds = bundle.whitelistedChatIds;
+            if (bundle.whitelistTitles != null) whitelistTitles = bundle.whitelistTitles;
             refreshGlobalBackgroundFlag();
             return true;
-        } catch (Throwable t) {
+        } catch (RuntimeException e) {
             return false;
         }
     }
