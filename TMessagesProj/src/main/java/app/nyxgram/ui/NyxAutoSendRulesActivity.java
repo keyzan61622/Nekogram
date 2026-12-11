@@ -15,7 +15,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
@@ -116,7 +115,7 @@ public class NyxAutoSendRulesActivity extends BaseNekoSettingsActivity {
         scroll.addView(form);
 
         EditTextBoldCursor nameEd = addField(ctx, form, "Nama Produk / Aturan (mis: Canva Pro)", existing != null ? existing.name : "", InputType.TYPE_CLASS_TEXT);
-        EditTextBoldCursor posEd = addField(ctx, form, "Keyword Positif (pisah koma, mis: canva, canva pro)", existing != null ? AutoSendModels.joinKeywordsCsv(existing.positiveKeywords) : "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        EditTextBoldCursor posEd = addField(ctx, form, "Keyword Positif (mis. twitter / twt, Disney+)", existing != null ? AutoSendModels.joinKeywordsCsv(existing.positiveKeywords) : "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         EditTextBoldCursor negEd = addField(ctx, form, "Keyword Negatif / Pengecualian (pisah koma, opsional)", existing != null ? AutoSendModels.joinKeywordsCsv(existing.negativeKeywords) : "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         EditTextBoldCursor tmplEd = addField(ctx, form, "Template Balasan (pakai {sender}, {product_name}, {price})", existing != null ? existing.replyTemplate : "Ready {product_name} kak {sender}, silakan DM ya!", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         EditTextBoldCursor priceEd = addField(ctx, form, "Harga Angka (opsional, mis: 15000)", existing != null && existing.productPrice > 0 ? String.valueOf((long) existing.productPrice) : "", InputType.TYPE_CLASS_NUMBER);
@@ -142,13 +141,23 @@ public class NyxAutoSendRulesActivity extends BaseNekoSettingsActivity {
         b.setPositiveButton("Simpan", (d, w) -> {
             String name = nameEd.getText().toString().trim();
             if (name.isEmpty()) {
-                BulletinFactory.of(this).createErrorBulletin("Nama aturan wajib diisi").show();
+                nameEd.setError("Nama aturan wajib diisi");
+                nameEd.requestFocus();
                 return;
             }
-            List<String> pos = AutoSendModels.parseKeywordsCsv(posEd.getText().toString());
+            List<String> pos = AutoSendModels.parsePositiveKeywords(posEd.getText().toString());
             if (pos.isEmpty() && !serbaCheck.isChecked()) {
-                BulletinFactory.of(this).createErrorBulletin("Isi minimal 1 keyword positif atau aktifkan Mode Serba-Serbi").show();
+                posEd.setError("Isi keyword positif atau aktifkan Mode Serba-Serbi");
+                posEd.requestFocus();
                 return;
+            }
+            for (String keyword : pos) {
+                if (keyword.codePointCount(0, keyword.length()) < 2
+                        && (existing == null || !existing.positiveKeywords.contains(keyword))) {
+                    posEd.setError("Keyword “" + keyword + "” terlalu pendek. Gunakan minimal 2 karakter.");
+                    posEd.requestFocus();
+                    return;
+                }
             }
             double price = 0.0;
             try {
@@ -167,9 +176,12 @@ public class NyxAutoSendRulesActivity extends BaseNekoSettingsActivity {
             rule.enabled = activeCheck.isChecked();
             AutoSendStore.getInstance(currentAccount).upsertRule(rule);
             listView.adapter.update(true);
+            d.dismiss();
         });
-        b.setNegativeButton("Batal", null);
-        showDialog(b.create());
+        b.setNegativeButton("Batal", (d, w) -> d.dismiss());
+        AlertDialog editor = b.create();
+        editor.setDismissDialogByButtons(false);
+        showDialog(editor);
     }
 
     private EditTextBoldCursor addField(Context ctx, LinearLayout parent, String hint, String value, int inputType) {

@@ -126,6 +126,10 @@ public final class AutoSendModels {
         return out;
     }
 
+    public static List<String> parsePositiveKeywords(String raw) {
+        return raw == null ? Collections.emptyList() : parseKeywordsCsv(raw.replaceAll("[ \\t]+/[ \\t]+", ","));
+    }
+
     public static String joinKeywordsCsv(List<String> keywords) {
         if (keywords == null || keywords.isEmpty()) {
             return "";

@@ -8,6 +8,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class AutoSendEngineTest {
@@ -148,6 +149,33 @@ public class AutoSendEngineTest {
                 "firsthand"
         );
         assertTrue(freeCanva.valid);
+    }
+
+    @Test
+    public void testWtbsAliasesAndKeywordsWithPunctuation() {
+        assertEquals(Arrays.asList("twitter", "twt", "X", "Disney+"),
+                AutoSendModels.parsePositiveKeywords("twitter / twt / X, Disney+"));
+        assertEquals(Collections.singletonList("Jan/Feb"), AutoSendModels.parsePositiveKeywords("Jan/Feb"));
+        assertEquals("disney+", KeywordMatcher.findMatchingKeyword("wtb disney+ yang sharing", Collections.singletonList("Disney+")));
+        assertEquals("disney+", KeywordMatcher.findMatchingKeyword("wtb disney+?", Collections.singletonList("Disney+")));
+        assertNull(KeywordMatcher.findMatchingKeyword("wtb disney yang sharing", Collections.singletonList("Disney+")));
+        assertNull(KeywordMatcher.findMatchingKeyword("igsuper", Collections.singletonList("ig")));
+    }
+
+    @Test
+    public void testWtbsIgnoresReportedAndClosedRequests() {
+        KeywordMatcher matcher = new KeywordMatcher();
+        AutoSendModels.AutoSendRule rule = new AutoSendModels.AutoSendRule(
+                "Canva", true, Collections.singletonList("canva"), Collections.emptyList(),
+                "Ready {product_name}", 1000, "", false);
+        List<AutoSendModels.AutoSendRule> rules = Collections.singletonList(rule);
+
+        assertFalse(matcher.matchMessage("Dia bilang \"wtb canva\", ini cuma cerita", rules, "", "", null, true).matched);
+        assertFalse(matcher.matchMessage("Buyer: wtb canva\nSeller: sudah punya stok", rules, "", "", null, true).matched);
+        assertFalse(matcher.matchMessage("#wtb canva, udah dapat ya!", rules, "", "", null, true).matched);
+        assertFalse(matcher.matchMessage("Buyer: wtb canva\nSekarang aku cari netflix", rules, "", "", null, true).matched);
+        assertTrue(matcher.matchMessage("Seller: sebelumnya nawarin Netflix\nSekarang aku cari canva", rules, "", "", null, true).matched);
+        assertTrue(matcher.matchMessage("#wtb \"Canva\" 1 bulan, ada yang ready?", rules, "", "", null, true).matched);
     }
 
     @Test

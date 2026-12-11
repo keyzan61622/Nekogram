@@ -42,6 +42,20 @@ public final class KeywordMatcher {
 
     private static final Pattern NEED_RE = Pattern.compile("(?<!don't\\s)(?<!doesn't\\s)(?<!didn't\\s)(?<!no\\s)(?<!not\\s)(?<!you\\s)\\bneed\\b(?!\\s+(?:to|your\\s+help)\\b)");
     private static final Pattern TU_RE = Pattern.compile("(?<!di\\s)\\bt\\.?\\s*u\\b(?!\\s+in\\b)");
+    private static final Pattern REPORTED_DIALOGUE = Pattern.compile(
+            "(?im)^[ \\t]*(?:buyer|pembeli|seller|penjual)[ \\t]*:[ \\t]*[^\\n]+"
+                    + "|\\b(?:buyer|pembeli|seller|penjual|cust|customer|doi|dia|katanya)\\s+"
+                    + "(?:bilang|blg|chat|nanya|tanya|nulis|ketik|minta)\\s*[:\\-]?\\s*"
+                    + "(?:\"[^\"\\n]{3,220}\"|'[^'\\n]{3,220}')"
+    );
+    private static final Pattern CLOSED_REQUEST = Pattern.compile(
+            "\\b(?:(?:request|pesanan|order|pencarian)\\s+(?:(?:sudah|udah|udh)\\s+)?(?:ditutup|selesai|kelar|beres)"
+                    + "|jangan\\s+kirim\\s+penawaran\\s+lagi"
+                    + "|(?:ga|gak|nggak|tidak)\\s+lanjut\\s+(?:beli|order|booking)"
+                    + "|(?:udah|sudah|udh)\\s+(?:dapet|dapat|dpt)(?:[ \\t]+(?:ya|kok|makasih|terima kasih))*"
+                    + "(?=[.!]*[ \\t]*$))\\b",
+            Pattern.CASE_INSENSITIVE
+    );
 
     public static final class IntentCheck {
         public final boolean allowed;
@@ -54,13 +68,24 @@ public final class KeywordMatcher {
     }
 
     public IntentCheck checkWtbIntent(String text, String groupTitle, String postAuthor, boolean strictWtb) {
-        String normText = TextNormalizer.normalizeObfuscatedText(text, true);
-        String lowerText = normText.toLowerCase(Locale.ROOT);
+        return checkAuthorIntent(removeReportedDialogue(text), groupTitle, postAuthor, strictWtb);
+    }
+
+    private static String removeReportedDialogue(String text) {
+        String normalized = TextNormalizer.normalizeObfuscatedText(text, true);
+        return REPORTED_DIALOGUE.matcher(normalized).replaceAll(" ").trim();
+    }
+
+    private IntentCheck checkAuthorIntent(String text, String groupTitle, String postAuthor, boolean strictWtb) {
+        String lowerText = text.toLowerCase(Locale.ROOT);
         String lowerGroup = TextNormalizer.normalizeObfuscatedText(groupTitle, false).toLowerCase(Locale.ROOT);
         String lowerAuthor = TextNormalizer.normalizeObfuscatedText(postAuthor, false).toLowerCase(Locale.ROOT);
 
         if (lowerText.isEmpty()) {
             return new IntentCheck(false, "Pesan kosong");
+        }
+        if (CLOSED_REQUEST.matcher(lowerText).find()) {
+            return new IntentCheck(false, "Permintaan sudah ditutup");
         }
 
         MenfessPatterns.CheckResult testTrap = MenfessPatterns.checkAdminTestOrBareTest(text);
@@ -68,7 +93,7 @@ public final class KeywordMatcher {
             return new IntentCheck(false, "Bukan postingan pembeli (" + testTrap.reason + ")");
         }
 
-        MenfessPatterns.CheckResult notice = MenfessPatterns.checkBaseAdminOrRulesNotice(normText, lowerAuthor);
+        MenfessPatterns.CheckResult notice = MenfessPatterns.checkBaseAdminOrRulesNotice(text, lowerAuthor);
         if (notice.flagged) {
             return new IntentCheck(false, "Pengumuman/rules base (" + notice.reason + ")");
         }
@@ -191,9 +216,9 @@ public final class KeywordMatcher {
         }
         for (String rawKw : keywords) {
             if (rawKw == null) continue;
-            String clean = rawKw.trim().toLowerCase(Locale.ROOT);
+            String clean = TextNormalizer.normalizeObfuscatedText(rawKw, false).toLowerCase(Locale.ROOT);
             if (clean.isEmpty()) continue;
-            Pattern p = Pattern.compile("(?:\\b|^)" + Pattern.quote(clean) + "(?:\\b|$)");
+            Pattern p = Pattern.compile("(?<![\\p{L}\\p{N}_])" + Pattern.quote(clean) + "(?![\\p{L}\\p{N}_])");
             if (p.matcher(lowerText).find()) {
                 return clean;
             }
@@ -240,9 +265,11 @@ public final class KeywordMatcher {
         }
 
         String cleanText = messageText.trim();
-        String lowerText = TextNormalizer.normalizeObfuscatedText(cleanText, false).toLowerCase(Locale.ROOT);
+        String authorText = removeReportedDialogue(cleanText);
+        String lowerAuthorText = TextNormalizer.normalizeObfuscatedText(authorText, false).toLowerCase(Locale.ROOT);
+        String lowerFullText = TextNormalizer.normalizeObfuscatedText(cleanText, false).toLowerCase(Locale.ROOT);
 
-        IntentCheck intent = checkWtbIntent(cleanText, groupTitle, postAuthor, strictWtb);
+        IntentCheck intent = checkAuthorIntent(authorText, groupTitle, postAuthor, strictWtb);
         if (!intent.allowed) {
             return AutoSendModels.MatchResult.noMatch("Pesan diabaikan: " + intent.info);
         }
@@ -255,13 +282,13 @@ public final class KeywordMatcher {
         for (AutoSendModels.AutoSendRule rule : ordered) {
             if (rule == null || !rule.enabled) continue;
 
-            if (findMatchingKeyword(lowerText, rule.negativeKeywords) != null) {
+            if (findMatchingKeyword(lowerFullText, rule.negativeKeywords) != null) {
                 continue;
             }
 
             if (rule.matchAllWtb) {
                 if (ootCache == null) {
-                    ootCache = MenfessPatterns.checkOotForSerbaSerbi(cleanText, postAuthor, groupTitle);
+                    ootCache = MenfessPatterns.checkOotForSerbaSerbi(authorText, postAuthor, groupTitle);
                 }
                 if (ootCache.flagged) {
                     continue;
@@ -270,7 +297,7 @@ public final class KeywordMatcher {
                 return new AutoSendModels.MatchResult(true, rule, "SERBA_SERBI", reason, renderTemplate(rule, senderName));
             }
 
-            String matchedPositive = findMatchingKeyword(lowerText, rule.positiveKeywords);
+            String matchedPositive = findMatchingKeyword(lowerAuthorText, rule.positiveKeywords);
             if (matchedPositive != null) {
                 String reason = "Cocok keyword '" + matchedPositive + "' (" + rule.name + "), intensi '" + intent.info + "'";
                 return new AutoSendModels.MatchResult(true, rule, matchedPositive, reason, renderTemplate(rule, senderName));
